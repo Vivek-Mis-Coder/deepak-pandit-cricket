@@ -35,10 +35,32 @@
   document.getElementById('reject').onclick=function(){choose('no')};
   document.getElementById('prefs').onclick=function(){panel.hidden=false;panel.scrollIntoView({block:'nearest'})};
   document.getElementById('privacy').onclick=function(){document.getElementById('policy').showModal()};
-  document.getElementById('join').addEventListener('click',function(){
+  var joinPending=false;
+  document.getElementById('join').addEventListener('click',function(e){
+    if(joinPending){e.preventDefault();return}
     if(choice===null)choose('yes');
-    if(choice==='yes'&&!gpc&&window.fbq)fbq('trackCustom','TelegramJoinClick');
+    if(choice!=='yes'||gpc||!window.fbq)return;
+    var modified=e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button>0;
+    if(modified){try{fbq('trackCustom','TelegramJoinClick')}catch(err){}return}
+    var destination=this.href;
+    e.preventDefault();joinPending=true;
+    var finished=false,deadline=Date.now()+1200;
+    function redirect(){
+      if(finished)return;
+      finished=true;window.location.assign(destination);
+    }
+    setTimeout(redirect,1200);
+    try{fbq('trackCustom','TelegramJoinClick')}catch(err){redirect();return}
+    function awaitDispatch(){
+      if(finished)return;
+      if(window.fbq&&typeof window.fbq.callMethod==='function'){
+        setTimeout(redirect,Math.min(250,Math.max(0,deadline-Date.now())));
+      }else if(Date.now()<deadline){setTimeout(awaitDispatch,50)}
+      else redirect();
+    }
+    awaitDispatch();
   });
+  window.addEventListener('pageshow',function(){joinPending=false});
   document.getElementById('joinWithout').addEventListener('click',function(){choose('no')});
 })();
 </script></body></html>
